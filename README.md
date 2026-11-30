@@ -284,9 +284,9 @@ Rides_DEPI_GP/
 
 ## 1.14 Screenshots
 
-**Airflow — DAG `rides_pipeline`, one green run per month**
+**Airflow — DAG `rides_pipeline`: bronze_extract → silver_transform → gold_build**
 
-![Airflow DAG grid](docs/images/airflow_grid.png)
+![Airflow DAG grid](docs/images/airflow_dag.png)
 
 **MinIO — the `lake` bucket with the Bronze, Silver and Gold layers**
 
@@ -348,11 +348,11 @@ Open **PowerShell**, go to the drive where you want the project, and clone it:
 
 ```powershell
 cd D:\
-git clone https://github.com/<github-user>/<repo-name>.git Rides_DEPI_GP
+git clone https://github.com/MahmoudAhmed150/Rides_DEPI_GP.git Rides_DEPI_GP
 cd D:\Rides_DEPI_GP
 ```
 
-(Replace `<github-user>/<repo-name>` with the real repository address shown on the GitHub page → green **Code** button.)
+
 
 ## Step 3 — Create the `.env` file (passwords)
 
