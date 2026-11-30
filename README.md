@@ -10,7 +10,7 @@ Everything runs locally inside **Docker** and fits on a laptop with **8 GB RAM**
 
 ## Table of contents
 
-1. [Part 1 — The project explained](#part-1--the-project-explained)
+1. Project overview
    - [Business problem](#11-business-problem)
    - [The data](#12-the-data)
    - [Architecture](#13-architecture)
@@ -25,12 +25,9 @@ Everything runs locally inside **Docker** and fits on a laptop with **8 GB RAM**
    - [Data-quality findings](#112-data-quality-findings)
    - [Repository structure](#113-repository-structure)
    - [Screenshots](#114-screenshots)
-2. [Part 2 — Run it on your machine (step by step)](#part-2--run-it-on-your-machine-step-by-step)
-3. [Troubleshooting](#troubleshooting)
+2. [Quick start](#quick-start)
 
 ---
-
-# Part 1 — The project explained
 
 ## 1.1 Business problem
 
@@ -294,247 +291,26 @@ Rides_DEPI_GP/
 
 ---
 
-# Part 2 — Run it on your machine (step by step)
+## Quick start
 
-> Written for **Windows 10/11**. On macOS/Linux the steps are the same, just use the normal terminal
-> instead of PowerShell / Git Bash.
->
-> Total time: about **45–60 minutes** the first time (most of it is downloads and the Docker build).
-
-## Step 0 — What your machine needs
-
-- Windows 10 (21H2+) or Windows 11, 64-bit.
-- **At least 8 GB RAM** (16 GB is more comfortable).
-- **At least 20 GB free disk space** on the drive where Docker stores its data.
-- Virtualization enabled in BIOS (it usually is; Task Manager → Performance → CPU → "Virtualization: Enabled").
-- Internet connection (≈ 3–4 GB of downloads the first time).
-
-## Step 1 — Install the tools
-
-Install these four programs (accept the defaults unless noted):
-
-1. **Git for Windows** — https://git-scm.com/download/win
-   This also installs **Git Bash**, which we use to run the `.sh` scripts.
-   Check in PowerShell:
-   ```powershell
-   git --version
-   ```
-
-2. **Docker Desktop** — https://www.docker.com/products/docker-desktop/
-   - During setup keep **"Use WSL 2 instead of Hyper-V"** ticked.
-   - Restart the PC when asked. If Windows asks you to install/update WSL, run in PowerShell
-     (as Administrator): `wsl --update`, then restart.
-   - Open Docker Desktop and wait until it says **"Engine running"** (green, bottom-left).
-   - If your C: drive is small: Docker Desktop → Settings → Resources → Advanced →
-     **Disk image location** → choose a folder on another drive (e.g. `D:\DockerData`) → Apply & restart.
-   Check:
-   ```powershell
-   docker --version
-   docker compose version
-   ```
-
-3. **Python 3.8 – 3.12** — https://www.python.org/downloads/
-   - On the first installer screen **tick "Add python.exe to PATH"**.
-   Check:
-   ```powershell
-   python --version
-   ```
-
-4. *(Optional)* **Visual Studio Code** — https://code.visualstudio.com/ to read/edit the files.
-
-## Step 2 — Download the project from GitHub
-
-Open **PowerShell**, go to the drive where you want the project, and clone it:
-
-```powershell
-cd D:\
-git clone https://github.com/MahmoudAhmed150/Rides_DEPI_GP.git Rides_DEPI_GP
-cd D:\Rides_DEPI_GP
-```
-
-
-
-## Step 3 — Create the `.env` file (passwords)
-
-The real `.env` is never pushed to GitHub. Create yours from the template:
-
-```powershell
-copy .env.example .env
-```
-
-You can keep the default values. The file contains:
-
-```
-POSTGRES_USER=rides
-POSTGRES_PASSWORD=rides
-MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=minioadmin123
-AIRFLOW_ADMIN_USER=admin
-AIRFLOW_ADMIN_PASSWORD=admin
-```
-
-> MinIO requires a password of at least 8 characters.
-
-## Step 4 — Download the dataset
-
-1. Open https://www.kaggle.com/datasets/yashdevladdha/uber-ride-analytics-dashboard
-   (sign in to Kaggle — a free account is enough).
-2. Click **Download**, unzip it, create a folder named **`data`** inside the project, and copy **`ncr_ride_bookings.csv`** into it:
-   ```
-   D:\Rides_DEPI_GP\data\ncr_ride_bookings.csv
-   ```
-
-## Step 5 — Start the stack
-
-In PowerShell, inside the project folder:
-
-```powershell
-docker compose up -d --build
-```
-
-- The **first build takes 10–20 minutes** (it downloads Airflow, Java and about 280 MB of Spark jars).
-  Long silent pauses during `curl` are normal.
-- When it finishes, check that all four containers are running:
-  ```powershell
-  docker compose ps
-  ```
-  You should see `postgres` (healthy), `minio`, `airflow`, `dashboard` with status **Up / running**.
-
-*(Alternative from Git Bash: `./scripts/up.sh` does the same and waits for Postgres.)*
-
-Port map:
-
-| Service | Address | Login |
-|---------|---------|-------|
-| Airflow UI | http://localhost:8080 | `AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD` from `.env` |
-| MinIO console | http://localhost:9001 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` |
-| Dashboard | http://localhost:8501 | — |
-| Postgres (from your PC) | `localhost:5433`, db `rides_db` | `POSTGRES_USER` / `POSTGRES_PASSWORD` |
-
-> Postgres is exposed on **5433** (not 5432) on purpose, so it does not clash with a Postgres
-> that may already be installed on Windows. Inside Docker the services still talk to `postgres:5432`.
-
-Airflow needs about 1–2 minutes after the container starts before http://localhost:8080 opens.
-
-## Step 6 — Create the data-lake bucket in MinIO
-
-1. Open http://localhost:9001 and log in with the MinIO user/password from `.env`.
-2. Go to **Buckets → Create Bucket**.
-3. Name it exactly **`lake`**. Leave Versioning, Object Locking, Quota and Retention **off**.
-4. Click **Create Bucket**.
-
-## Step 7 — Load the source database
-
-**7.1 Install the loader's Python packages on your PC (once):**
-
-```powershell
-python -m pip install -r seed\requirements.txt
-```
-
-**7.2 Create the source tables inside the Postgres container:**
-
-```powershell
-docker compose cp seed/01_schema.sql postgres:/tmp/01_schema.sql
-docker compose exec postgres psql -U rides -d rides_db -f /tmp/01_schema.sql
-```
-
-(If you changed `POSTGRES_USER` in `.env`, use that name instead of `rides`.)
-
-**7.3 Load the CSV into the tables:**
-
-```powershell
-python seed\load_source.py
-```
-
-Expected row counts at the end:
-
-| Table | Rows |
-|-------|-----:|
-| bookings | 150,000 |
-| customers | 148,788 |
-| locations | 176 |
-| cancellations | 46,500 |
-| ride_details | 102,000 |
-| payments | 102,000 |
-
-*(Alternative from Git Bash: `./scripts/seed.sh` runs 7.2 and 7.3 together.)*
-
-## Step 8 — Run the pipeline
-
-Choose **one** of the two options.
-
-### Option A — With Airflow (recommended for the demo)
-
-1. Open http://localhost:8080 and log in.
-2. Find the DAG **`rides_pipeline`**.
-3. Switch the toggle on the left to **On (unpause)**.
-4. Airflow starts **12 runs, one per month of 2024**, one after the other
-   (`bronze_extract → silver_transform → gold_build`). The whole year takes about **20–30 minutes**.
-5. Click the DAG name → **Grid** view to watch the tasks turn green. Click a task → **Logs** to see its output.
-
-### Option B — From the terminal (faster, no Airflow)
-
-From **Git Bash** in the project folder:
+Requirements: Docker Desktop, Python 3.8+, 8 GB RAM.
 
 ```bash
-./scripts/backfill.sh
+git clone https://github.com/MahmoudAhmed150/Rides_DEPI_GP.git
+cd Rides_DEPI_GP
+cp .env.example .env
+# download ncr_ride_bookings.csv from Kaggle into data/
+docker compose up -d --build
+# MinIO console (localhost:9001): create a bucket named "lake"
+pip install -r seed/requirements.txt
+./scripts/seed.sh        # source schema + load the CSV into Postgres
+./scripts/backfill.sh    # or unpause the "rides_pipeline" DAG in Airflow
+./scripts/check_gold.sh  # smoke test
 ```
 
-or the same thing from **PowerShell** (note the **single quotes** — with double quotes PowerShell
-would replace `$m` with an empty value):
-
-```powershell
-docker compose exec airflow bash -c 'for m in 01 02 03 04 05 06 07 08 09 10 11 12; do python -m jobs.bronze_extract --month 2024-$m && python -m jobs.silver_transform --month 2024-$m || exit 1; done && python -m jobs.gold_build'
-```
-
-Takes about 10–15 minutes. At the end you should see `gold.fact_bookings: 150000 rows`.
-
-## Step 9 — Check the results
-
-- **MinIO console** → bucket `lake` → you should see folders `bronze/`, `silver/`, `gold/`
-  (Gold contains 6 tables).
-- **Smoke test** (Git Bash):
-  ```bash
-  ./scripts/check_gold.sh
-  ```
-  It prints the row count of each Gold table and ends with `OK: Gold looks good`.
-
-## Step 10 — Open the dashboard
-
-Go to **http://localhost:8501**. The first load takes up to a minute (it reads 150k rows from MinIO);
-after that it is cached for 10 minutes.
-
-If you ran the pipeline after the dashboard was already open, wait 10 minutes or restart it:
-```powershell
-docker compose restart dashboard
-```
-
-## Step 11 — Stop / start again later
-
-```powershell
-docker compose stop        # stop everything, keep all data
-docker compose start       # start again
-docker compose down        # remove the containers, keep the data volumes
-docker compose down -v     # remove EVERYTHING including the data (start from zero)
-```
-
-After `down -v` you must repeat Steps 5–8.
-
----
-
-## Troubleshooting
-
-| Problem | Cause → Fix |
-|---------|-------------|
-| `password authentication failed` when running `load_source.py` | A Windows Postgres is answering on 5432. The project uses **5433** — make sure `load_source.py` points to `localhost:5433` and `.env` values match. |
-| `NoSuchBucket` in Bronze | The `lake` bucket was not created → Step 6. |
-| `Invalid isoformat string: '2024- -01'` | You ran the backfill from PowerShell with **double quotes**. Use the single-quoted command from Step 8. |
-| `services.airflow additional properties 'dashboard' not allowed` | Wrong indentation in `docker-compose.yml`: every service name must start with exactly 2 spaces (spaces, not tabs). |
-| `pull access denied for minio/minio` | The official MinIO images were removed from Docker Hub; the project uses `pgsty/minio`. Pull the latest version of this repo. |
-| Docker Desktop crashes / `SIGBUS` / "not enough space" | The disk with the Docker image is full → Settings → Resources → Advanced → move **Disk image location** to a drive with space. |
-| `/entrypoint-custom.sh: no such file` or `\r: command not found` | `entrypoint.sh` got Windows line endings. In VS Code open the file, click **CRLF** in the bottom bar → **LF**, save, then `docker compose up -d --build airflow`. |
-| Spark job killed / container restarts / very slow | Not enough memory for Docker. Close other programs; on Windows create `C:\Users\<you>\.wslconfig` with `[wsl2]` and `memory=6GB`, then run `wsl --shutdown` and restart Docker Desktop. |
-| `pip install psycopg2-binary` fails to build | Use a pinned wheel: `python -m pip install "psycopg2-binary==2.9.9"`. |
-| `ModuleNotFoundError: jobs` / `KeyError: SRC_JDBC_URL` | The `airflow` service in `docker-compose.yml` is missing its `volumes` (`./jobs:/opt/airflow/jobs`) or `environment` block — compare with the repo version. |
-| Dashboard page does not open | `docker compose ps` (is it running?) and `docker compose logs dashboard --tail 40` (what is the error?). If Gold is empty, run Step 8 first. |
-| `ps: command not found` in Airflow logs | Harmless warning, ignore it. |
+| Service | URL |
+|---------|-----|
+| Airflow | http://localhost:8080 |
+| MinIO console | http://localhost:9001 |
+| Dashboard | http://localhost:8501 |
+| Postgres | localhost:5433 |
