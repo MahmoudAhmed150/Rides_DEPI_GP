@@ -1,0 +1,22 @@
+# secrets
+.env
+
+# Docker Desktop disk image (moved into the project folder) - many GB, never commit
+docker/DockerDesktopWSL/
+DockerDesktopWSL/
+
+# data (download it from Kaggle, see README)
+*.csv
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ruff_cache/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

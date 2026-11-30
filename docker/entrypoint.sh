@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+airflow db migrate
+airflow users create --username "${AIRFLOW_ADMIN_USER}" --password "${AIRFLOW_ADMIN_PASSWORD}" \
+  --firstname Admin --lastname User --role Admin --email admin@example.com 2>/dev/null || true
+airflow scheduler &
+exec airflow webserver --port 8080
